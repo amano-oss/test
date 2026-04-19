@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AR Tool Pro</title>
+
+<script src="https://aframe.io/releases/1.4.2/aframe.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/AR-js-org/AR.js/aframe/build/aframe-ar.js"></script>
+
+<style>
+body { margin:0; overflow:hidden; }
+.ui {
+  position: fixed; bottom: 10px; left: 10px; right: 10px;
+  background: rgba(0,0,0,0.6); color:#fff; padding:10px;
+}
+button { margin:4px; }
+</style>
+</head>
+
+<body>
+
+<a-scene embedded arjs="trackingMethod: best; sourceType: webcam;">
+
+<a-marker type="pattern" url="assets/markerA.patt" id="markerA">
+  <a-entity id="model" position="0 0 0" scale="1 1 1"></a-entity>
+</a-marker>
+
+<a-marker type="pattern" url="assets/markerB.patt" id="markerB"></a-marker>
+<a-entity camera></a-entity>
+
+</a-scene>
+
+<div class="ui">
+<button onclick="switchModel(1)">モデル1</button>
+<button onclick="switchModel(2)">モデル2</button>
+<button onclick="resetAR()">リセット</button>
+</div>
+
+<script>
+const markerA = document.querySelector('#markerA');
+const markerB = document.querySelector('#markerB');
+const model = document.querySelector('#model');
+
+let locked = false;
+
+// モデル切替
+function switchModel(id){
+  const path = id === 1 ? 'assets/model1.glb' : 'assets/model2.glb';
+  model.setAttribute('gltf-model', path);
+}
+
+// スナップ保存
+function saveState(rot, scale){
+  localStorage.setItem("rot", rot);
+  localStorage.setItem("scale", scale);
+}
+
+// 読み込み
+window.onload = () => {
+  const r = localStorage.getItem("rot");
+  const s = localStorage.getItem("scale");
+  if(r) model.setAttribute('rotation', `0 ${r} 0`);
+  if(s) model.setAttribute('scale', `${s} ${s} ${s}`);
+};
+
+// リセット
+function resetAR(){
+  locked = false;
+  localStorage.clear();
+}
+
+// 向き＋スケール自動補正
+setInterval(()=>{
+  if(markerA.object3D.visible && markerB.object3D.visible && !locked){
+
+    const posA = markerA.object3D.position;
+    const posB = markerB.object3D.position;
+
+    const dx = posB.x - posA.x;
+    const dz = posB.z - posA.z;
+
+    // 角度
+    const angle = Math.atan2(dz, dx) * (180 / Math.PI);
+
+    // 距離 → スケール
+    const dist = Math.sqrt(dx*dx + dz*dz);
+
+    model.setAttribute('rotation', `0 ${-angle} 0`);
+    model.setAttribute('scale', `${dist} ${dist} ${dist}`);
+
+    saveState(-angle, dist);
+
+    locked = true;
+  }
+},100);
+
+// タップで再調整
+document.body.addEventListener('click', ()=>{
+  locked = false;
+});
+</script>
+
+</body>
+</html>
